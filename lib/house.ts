@@ -96,7 +96,8 @@ export async function createHouse(o: { canvas: HTMLCanvasElement; reduced: boole
   const gl = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance" }), touch = matchMedia("(pointer: coarse)").matches;
   const get = (f: string) => fetch(`/walk/${f}`).then((r) => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; });
   const [info, packed, floor] = await Promise.all([get("walk.json").then((r) => r.json() as Promise<Info>), get("model.bin").then(async (r) => { // by far the largest file, so this is what the loading bar shows
-    const all = Number(r.headers.get("content-length")), from = r.body?.getReader(); if (!all || !from) return r.arrayBuffer();
+    // hosts that compress files, such as Vercel, do not say how large they are: then go by the usual size
+    if (!r.body) return r.arrayBuffer(); const all = Number(r.headers.get("content-length")) || 8.6e6, from = r.body.getReader();
     const bits: Uint8Array<ArrayBuffer>[] = []; let got = 0; for (;;) { const { done, value } = await from.read(); if (done) break; bits.push(value); got += value.length; o.onLoad(Math.min(1, got / all)); }
     return new Blob(bits).arrayBuffer();
   }), get("floor.bin").then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]), model = await unpack(packed, info.parts);
