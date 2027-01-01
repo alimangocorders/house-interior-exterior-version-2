@@ -6,13 +6,15 @@ import { createWalk } from "@/lib/walk";
 import type { House } from "@/lib/house";
 import { saved, save, start, type Paint } from "@/lib/paint";
 import { Decorate } from "./Decorate";
+import { Opening } from "./Opening";
 import { PlanMap } from "./PlanMap";
 
 const { marks } = timeline();
 
 export function Walk() {
   const track = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), house = useRef<House | null>(null), exit = useRef<HTMLButtonElement>(null), enter = useRef<HTMLButtonElement>(null);
-  const you = useRef<SVGGElement>(null), tags = useRef<HTMLDivElement>(null), menu = useRef<HTMLDialogElement>(null), dark = useRef(false), bar = useRef<HTMLElement>(null);
+  const you = useRef<SVGGElement>(null), tags = useRef<HTMLDivElement>(null), menu = useRef<HTMLDialogElement>(null), dark = useRef(false), bar = useRef<HTMLElement>(null), cover = useRef<HTMLDivElement>(null), percent = useRef<HTMLSpanElement>(null);
+  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false); // open: the loading animation is over; busy: it covers the page
   const [state, setState] = useState<"loading" | "photos">("loading");
   const [active, setActive] = useState<string>("");
   const [solid, setSolid] = useState(false), [free, setFree] = useState(false), [up, setUp] = useState(false);
@@ -22,7 +24,12 @@ export function Walk() {
   const darken = (on: boolean) => { setNight(on); dark.current = on; house.current?.night(on); };
 
   useEffect(() => {
-    let gone = false; const own = saved(); setPaint(own);
+    let gone = false, last = 0; const began = performance.now();
+    const progress = (p: number) => { cover.current?.style.setProperty("--p", String(p)); if (percent.current) percent.current.textContent = String(Math.round(p * 100)); };
+    // finish the drawing, light the windows, then uncover the page; never flash past in an instant
+    const uncover = () => { progress(1); last = window.setTimeout(() => setOpen(true), Math.max(900, 1700 - (performance.now() - began))); };
+    requestAnimationFrame(() => progress(.08));
+    const own = saved(); setPaint(own);
     const whereabouts = (f: { x: number; y: number; z: number; labels?: unknown }) => setRoom(f.z > 12.5 || f.labels ? "" : rooms.find((r) => !r.outside && f.x > r.box[0] && f.x < r.box[2] && f.y > r.box[1] && f.y < r.box[3])?.id ?? "");
     const place = (f: { x: number; y: number; heading: number }) => you.current?.setAttribute("transform", `translate(${Math.min(37, Math.max(0, f.x))} ${-Math.min(66, Math.max(0, f.y))}) rotate(${(-f.heading * 180) / Math.PI})`);
     const label = (labels?: { x: number; y: number }[]) => {
@@ -48,11 +55,17 @@ export function Walk() {
     onScroll();
     const seen = new IntersectionObserver(([e]) => { setInView(e.isIntersecting); house.current?.look(e.isIntersecting); }); seen.observe(stage.current!);
     import("@/lib/house").then(({ createHouse }) => createHouse({
-      canvas: canvas.current!, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, paint: own, night: dark.current, onLoad: (part) => { if (bar.current) bar.current.style.transform = `scaleX(${part})`; }, onReady: () => setSolid(true),
+      canvas: canvas.current!, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, paint: own, night: dark.current, onLoad: (part) => { progress(.08 + .8 * part); if (bar.current) bar.current.style.transform = `scaleX(${part})`; }, onReady: () => { setSolid(true); uncover(); },
       onFrame: (f) => { place(f); setUp(f.level === 1); label(f.labels); whereabouts(f); },
-    })).then((h) => { if (gone) return h.dispose(); house.current = h; h.night(dark.current); onScroll(); }).catch((e) => { if (gone) return; console.warn("The 3D walk is not available, showing pictures instead.", e); photos(); });
-    return () => { gone = true; window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); seen.disconnect(); walk?.dispose(); house.current?.dispose(); house.current = null; };
+    })).then((h) => { if (gone) return h.dispose(); house.current = h; h.night(dark.current); onScroll(); }).catch((e) => { if (gone) return; console.warn("The 3D walk is not available, showing pictures instead.", e); photos(); uncover(); });
+    return () => { gone = true; clearTimeout(last); window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); seen.disconnect(); walk?.dispose(); house.current?.dispose(); house.current = null; };
   }, []);
+
+  useEffect(() => { // nothing moves behind the animation
+    if (open) return;
+    setBusy(true); document.documentElement.style.overflow = "hidden";
+    return () => { setBusy(false); document.documentElement.style.overflow = ""; };
+  }, [open]);
 
   useEffect(() => {
     if (!free) return;
@@ -70,7 +83,8 @@ export function Walk() {
 
   return (
     <div className="walk" id="top" ref={track} data-state={state} data-solid={solid} data-free={free} onClick={lead}>
-      <header className="top">
+      <Opening cover={cover} percent={percent} done={open} onSkip={() => setOpen(true)} />
+      <header className="top" inert={busy}>
         <a className="brand" href="#top">House 25 × 45</a>
         <nav aria-label="Main">
           {solid && !free && <button type="button" ref={enter} className="freely" onClick={() => setFree(true)}>Walk freely</button>}
@@ -106,7 +120,7 @@ export function Walk() {
         )}
       </div>
 
-      <div className="script">
+      <div className="script" inert={busy}>
         <section className="hero">
           <div>
             <h1>Walk through the house</h1>
