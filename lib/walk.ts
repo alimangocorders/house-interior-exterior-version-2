@@ -21,7 +21,7 @@ function project(p: Vec, v: View, aspect: number) {
 }
 
 export function createWalk(o: { box: HTMLElement; reduced: boolean; onReady: () => void; onFrame: (f: Frame) => void }) {
-  const layers = [...o.box.querySelectorAll("img")] as HTMLImageElement[];
+  const layers = [...o.box.querySelectorAll("img.photo")] as HTMLImageElement[];
   const ready = new Map<number, string>(), asked = new Set<number>(), retries: number[] = [];
   let target = 0, now = 0, raf = 0, last = 0, told = false, over = false;
   let front = 0, shown = -1, old = -1, fade = 1; // which layer is on top, the views on both, and how far the fade is

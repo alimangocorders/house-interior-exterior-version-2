@@ -92,10 +92,14 @@ const PLACES: { id: string; side?: [number, number, number]; box: [number, numbe
 // which room a wall belongs to, looked up for every point on it; the wardrobe nook of the front bedroom comes first
 const ZONES = [{ ...PLACES[PLACES.length - 1], box: [12.6, 32.5, 17.2, 38.3] }, ...PLACES];
 
-export async function createHouse(o: { canvas: HTMLCanvasElement; reduced: boolean; paint: Paint; night: boolean; onReady: () => void; onFrame: (f: Frame) => void }): Promise<House> {
+export async function createHouse(o: { canvas: HTMLCanvasElement; reduced: boolean; paint: Paint; night: boolean; onLoad: (part: number) => void; onReady: () => void; onFrame: (f: Frame) => void }): Promise<House> {
   const gl = new THREE.WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: "high-performance" }), touch = matchMedia("(pointer: coarse)").matches;
   const get = (f: string) => fetch(`/walk/${f}`).then((r) => { if (!r.ok) throw new Error(`${f}: ${r.status}`); return r; });
-  const [info, packed, floor] = await Promise.all([get("walk.json").then((r) => r.json() as Promise<Info>), get("model.bin").then((r) => r.arrayBuffer()), get("floor.bin").then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]), model = await unpack(packed, info.parts);
+  const [info, packed, floor] = await Promise.all([get("walk.json").then((r) => r.json() as Promise<Info>), get("model.bin").then(async (r) => { // by far the largest file, so this is what the loading bar shows
+    const all = Number(r.headers.get("content-length")), from = r.body?.getReader(); if (!all || !from) return r.arrayBuffer();
+    const bits: Uint8Array<ArrayBuffer>[] = []; let got = 0; for (;;) { const { done, value } = await from.read(); if (done) break; bits.push(value); got += value.length; o.onLoad(Math.min(1, got / all)); }
+    return new Blob(bits).arrayBuffer();
+  }), get("floor.bin").then((r) => r.arrayBuffer()).then((b) => new Uint8Array(b))]), model = await unpack(packed, info.parts);
   const picture = (name: string) => new Promise<HTMLImageElement>((yes, no) => { const i = new Image(); i.onload = () => yes(i); i.onerror = () => no(new Error(name)); i.src = `/walk/tex/${name}.webp`; });
   const [skyPicture, ...pictures] = await Promise.all(["sky", ...LAYERS].map(picture));
 

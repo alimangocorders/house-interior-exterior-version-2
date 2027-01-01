@@ -12,8 +12,8 @@ const { marks } = timeline();
 
 export function Walk() {
   const track = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), view = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), house = useRef<House | null>(null), exit = useRef<HTMLButtonElement>(null), enter = useRef<HTMLButtonElement>(null);
-  const you = useRef<SVGGElement>(null), tags = useRef<HTMLDivElement>(null), menu = useRef<HTMLDialogElement>(null), dark = useRef(false);
-  const [state, setState] = useState<"loading" | "ready">("loading");
+  const you = useRef<SVGGElement>(null), tags = useRef<HTMLDivElement>(null), menu = useRef<HTMLDialogElement>(null), dark = useRef(false), bar = useRef<HTMLElement>(null);
+  const [state, setState] = useState<"loading" | "photos">("loading");
   const [active, setActive] = useState<string>("");
   const [solid, setSolid] = useState(false), [free, setFree] = useState(false), [up, setUp] = useState(false);
 
@@ -30,27 +30,28 @@ export function Walk() {
         box.classList.toggle("on", !!labels);
         labels?.forEach((l, i) => { (box.children[i] as HTMLElement).style.transform = `translate(${Math.min(box.clientWidth - 58, Math.max(58, l.x * box.clientWidth))}px, ${l.y * box.clientHeight}px) translate(-50%, -50%)`; });
     };
-    const walk = createWalk({
-      box: view.current!, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, onReady: () => setState("ready"),
+    let walk: ReturnType<typeof createWalk> | null = null; // the photos, only where 3D does not work
+    const photos = () => { setState("photos"); walk = createWalk({
+      box: view.current!, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, onReady: () => {},
       onFrame: (f) => {
         if (house.current) return;
         place(f); label(f.labels);
       },
-    });
+    }); onScroll(); };
     const at = () => Math.max(0, -track.current!.getBoundingClientRect().top / stage.current!.offsetHeight);
     const onScroll = () => {
       const s = at(); let on = "";
       for (const m of marks) if (s >= m.start - .5) on = m.id;
-      setActive(on); if (house.current) house.current.go(s); else walk.go(s);
+      setActive(on); if (house.current) house.current.go(s); else walk?.go(s);
     };
     window.addEventListener("scroll", onScroll, { passive: true }); window.addEventListener("resize", onScroll);
     onScroll();
     const seen = new IntersectionObserver(([e]) => { setInView(e.isIntersecting); house.current?.look(e.isIntersecting); }); seen.observe(stage.current!);
     import("@/lib/house").then(({ createHouse }) => createHouse({
-      canvas: canvas.current!, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, paint: own, night: dark.current, onReady: () => setSolid(true),
+      canvas: canvas.current!, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches, paint: own, night: dark.current, onLoad: (part) => { if (bar.current) bar.current.style.transform = `scaleX(${part})`; }, onReady: () => setSolid(true),
       onFrame: (f) => { place(f); setUp(f.level === 1); label(f.labels); whereabouts(f); },
-    })).then((h) => { if (gone) return h.dispose(); house.current = h; h.night(dark.current); onScroll(); }).catch((e) => console.warn("The 3D walk is not available, showing pictures instead.", e));
-    return () => { gone = true; window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); seen.disconnect(); walk.dispose(); house.current?.dispose(); house.current = null; };
+    })).then((h) => { if (gone) return h.dispose(); house.current = h; h.night(dark.current); onScroll(); }).catch((e) => { if (gone) return; console.warn("The 3D walk is not available, showing pictures instead.", e); photos(); });
+    return () => { gone = true; window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); seen.disconnect(); walk?.dispose(); house.current?.dispose(); house.current = null; };
   }, []);
 
   useEffect(() => {
@@ -83,12 +84,15 @@ export function Walk() {
 
       <div className="stage" ref={stage}>
         <div className="views" ref={view} role="img" aria-label="The house, moving from room to room as you scroll">
+          {/* the tour's own first view, until the tour itself is ready */}
+          {state === "loading" ? <picture><source media="(min-aspect-ratio: 1001/1000)" srcSet="/first-wide.webp" /><img src="/first-tall.webp" alt="" fetchPriority="high" /></picture> : null}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/stills/opening-0.webp" alt="" />
+          <img className="photo" alt="" style={{ opacity: 0 }} />
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img alt="" style={{ opacity: 0 }} />
+          <img className="photo" alt="" style={{ opacity: 0 }} />
         </div>
         <canvas ref={canvas} className="house" tabIndex={-1} aria-label="The house in 3D. Drag to look around." role="img" />
+        {!solid && state === "loading" && <div className="loading" role="status"><span>Loading the 3D house</span><b><i ref={bar} /></b></div>}
         <div className="tags" ref={tags}>{rooms.map((r) => <a key={r.id} href={`#${r.id}`}>{r.name}</a>)}</div>
         <div className="mini" data-on={free || (active !== "" && active !== "whole-house")}>
           <PlanMap active={free ? undefined : active}><g ref={you} className="you"><path d="M0 0 L-4.2 -7.5 A8.6 8.6 0 0 1 4.2 -7.5 Z" /><circle r="1.25" /></g></PlanMap>

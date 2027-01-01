@@ -18,6 +18,7 @@ python3 -m http.server 3100 -d out   # shows the finished site; smoother than np
 | Colours and layout | `app/globals.css` |
 | Pictures in the gallery | `public/stills/` and `components/Gallery.tsx` |
 | Materials section | `components/Materials.tsx` and `../model-export/make_materials.py` |
+| First view while the 3D loads | `public/first-wide.webp`, `public/first-tall.webp` (screenshots of the tour's opening view; take new ones if the front of the house changes) |
 
 ## How it is put together
 

@@ -24,7 +24,7 @@ button:hover { background: rgb(244 238 232 / .1); }
 /* ---------- the walk ---------- */
 .walk { position: relative; --h: 100vh; }
 @supports (height: 1lvh) { .walk { --h: 100lvh; } }
-.stage { position: sticky; top: 0; height: var(--h); overflow: hidden; background: #6b5a62; }
+.stage { position: sticky; top: 0; height: var(--h); overflow: hidden; background: #8fa3bd; }
 .stage > * { position: absolute; }
 .views { inset: 0; isolation: isolate; }
 .views img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform, opacity; }
@@ -67,6 +67,10 @@ article a { display: inline-block; margin-top: .9rem; padding: .25rem 0; font-we
 
 /* black, as the page shows faintly through the edges of the leaves */
 .walk[data-solid="true"] .stage { background: #000; }
+
+/* ---------- while the house loads ---------- */
+.loading { right: max(3vw, 16px); bottom: max(3vw, 16px); z-index: 1; background: var(--night); border-radius: 10px; padding: .7rem 1rem .8rem; font-size: .9375rem; }
+.loading b { display: block; height: 3px; margin-top: .5rem; background: var(--line); border-radius: 2px; overflow: hidden; } .loading i { display: block; height: 100%; background: var(--plaster); transform: scaleX(0); transform-origin: left; transition: transform .2s; }
 
 /* ---------- day, night and colours ---------- */
 .decorate { position: fixed; z-index: 4; top: 72px; right: max(3vw, 16px); display: grid; justify-items: end; gap: .6rem; }
@@ -160,3 +164,4 @@ dialog::backdrop { background: rgb(12 11 15 / .78); }
 .views { transition: visibility 0s; }
 [data-solid="true"] .views { visibility: hidden; transition-delay: .6s; }
 @media (max-width: 720px) { .arrows span, .arrows span ~ button { display: none; } .viewer p { flex: 1 0 100%; } }
+@media (max-width: 720px) { .walk .hero > div { margin-top: 48px; } }
